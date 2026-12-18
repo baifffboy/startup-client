@@ -20,11 +20,16 @@ $("form").addEventListener("submit", async (e) => {
     const r = await fetch(`${window.API_URL}/api/audit`, {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
     });
-    const data = await r.json();
-    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Проверьте введённые данные");
+    let data = null;
+    try { data = await r.json(); } catch (_) { /* ответ не JSON */ }
+    if (!r.ok) {
+      const d = data && data.detail;
+      throw new Error(typeof d === "string" ? d : r.status >= 500 ? "Ошибка сервера, попробуйте позже" : "Проверьте введённые данные");
+    }
     render(data);
   } catch (ex) {
-    err.textContent = ex.message || "Ошибка соединения с сервером"; err.hidden = false;
+    err.textContent = ex instanceof TypeError ? "Не удалось связаться с сервером. Проверьте, что бэкенд запущен." : ex.message;
+    err.hidden = false;
   } finally {
     btn.disabled = false; btn.textContent = "Запустить аудит";
   }
