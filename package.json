@@ -1,0 +1,7 @@
+{
+  "name": "startup-client",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
