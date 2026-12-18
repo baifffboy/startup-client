@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Аудит цифрового следа</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <h1>Что интернет знает о вас?</h1>
+    <p>Введите идентификаторы — получите единый отчёт: что найдено, насколько это рискованно и как почистить.</p>
+  </header>
+  <main>
+    <form id="form" class="card">
+      <label>ФИО <input name="full_name" autocomplete="off" placeholder="Иван Иванов"></label>
+      <label>Город <input name="city" autocomplete="off" placeholder="Нижний Новгород"></label>
+      <label>Email <input name="email" type="email" autocomplete="off" placeholder="name@example.com"></label>
+      <label>Телефон <input name="phone" autocomplete="off" placeholder="+7 900 000-00-00"></label>
+      <label>Никнеймы (через запятую, до 5) <input name="nicknames" autocomplete="off" placeholder="ivan_dev, ivanov1990"></label>
+      <label class="check"><input type="checkbox" name="consent">
+        Согласен на обработку введённых данных для разового аудита. Данные не сохраняются.</label>
+      <button type="submit" id="submit">Запустить аудит</button>
+      <p id="error" class="error" hidden></p>
+    </form>
+    <section id="report" hidden>
+      <div id="summary" class="summary"></div>
+      <div id="groups"></div>
+      <p id="disclaimer" class="note"></p>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
