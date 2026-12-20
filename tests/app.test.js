@@ -131,3 +131,12 @@ test("повторный запуск скрывает прошлую ошибк
   await submit();
   assert.equal(els.error.hidden, true);
 });
+
+test("в отчёте есть пояснение цветов риска", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const legend = html.slice(html.indexOf('id="legend"'));
+  assert.ok(html.indexOf('id="legend"') > html.indexOf('id="summary"') && html.indexOf('id="legend"') < html.indexOf('id="groups"'));
+  for (const [cls, label] of [["high", "Высокий"], ["medium", "Средний"], ["low", "Низкий"]])
+    assert.match(legend, new RegExp(`<span class="badge ${cls}">${label}</span>`));
+  assert.match(legend, /не доказывает/);
+});
