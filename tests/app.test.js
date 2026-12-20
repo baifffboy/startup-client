@@ -22,7 +22,7 @@ function setup(fetchImpl, formData) {
   const els = {};
   const el = (id) => (els[id] ||= {id, hidden: false, innerHTML: "", textContent: "", disabled: false, listeners: {},
     addEventListener(t, f) { this.listeners[t] = f; }, scrollIntoView() {}});
-  const data = {full_name: " Иван ", city: "", email: "a@b.com", phone: "", nicknames: "ivan, ,x", consent: "on", ...formData};
+  const data = {full_name: " Иван ", city: "", emails: "a@b.com", phones: "", nicknames: "ivan, ,x", consent: "on", ...formData};
   const ctx = {
     document: {getElementById: el},
     window: {API_URL: "http://api.test"},
@@ -45,7 +45,7 @@ test("отправляет очищенное тело запроса на /api/
   await submit();
   assert.equal(sent.url, "http://api.test/api/audit");
   assert.equal(sent.opts.method, "POST");
-  assert.deepEqual(sent.body, {full_name: "Иван", city: null, email: "a@b.com", phone: null, nicknames: ["ivan", "x"], consent: true});
+  assert.deepEqual(sent.body, {full_name: "Иван", city: null, emails: ["a@b.com"], phones: [], nicknames: ["ivan", "x"], consent: true});
 });
 
 test("не отправляет больше 5 никнеймов", async () => {
@@ -139,4 +139,39 @@ test("в отчёте есть пояснение цветов риска", () =
   for (const [cls, label] of [["high", "Высокий"], ["medium", "Средний"], ["low", "Низкий"]])
     assert.match(legend, new RegExp(`<span class="badge ${cls}">${label}</span>`));
   assert.match(legend, /не доказывает/);
+});
+
+const item = (id, source, risk, title) => ({id, title, url: `https://e.com/${id}`, description: "d", source, confidence: 0.4, risk,
+  recommendation: {text: "Удалите", url: null}});
+
+test("несколько почт и телефонов уходят списками (до 5)", async () => {
+  let sent;
+  const {submit} = setup(async (u, o) => { sent = JSON.parse(o.body); return {ok: true, json: async () => SAMPLE}; },
+    {emails: "a@b.com, c@d.org ,", phones: "+7 900 000-00-01,+7 900 000-00-02", nicknames: ""});
+  await submit();
+  assert.deepEqual(sent.emails, ["a@b.com", "c@d.org"]);
+  assert.deepEqual(sent.phones, ["+7 900 000-00-01", "+7 900 000-00-02"]);
+  const big = setup(async (u, o) => { sent = JSON.parse(o.body); return {ok: true, json: async () => SAMPLE}; }, {phones: "1,2,3,4,5,6,7"});
+  await big.submit();
+  assert.equal(sent.phones.length, 5);
+});
+
+test("несколько находок одного сервиса — сворачиваемый список", async () => {
+  const data = {...SAMPLE, groups: {"Аккаунты и профили": [item(1, "Steam", "low", "Steam: A"), item(2, "Steam", "medium", "Steam: B"),
+    item(3, "Steam", "low", "Steam: C"), item(4, "GitHub", "low", "GitHub: @x")]}};
+  const {els, submit} = setup(ok(data));
+  await submit();
+  const html = els.groups.innerHTML;
+  assert.equal((html.match(/<details class="multi">/g) || []).length, 1);
+  assert.match(html, /<summary>.*Steam: найдено 3<\/summary>/);
+  assert.match(html, /badge medium">Средний<\/span>Steam: найдено 3/);
+  for (const t of ["Steam: A", "Steam: B", "Steam: C"]) assert.ok(html.indexOf(t) > html.indexOf("<details"));
+  assert.ok(html.indexOf("GitHub: @x") > html.indexOf("</details>"));
+  assert.ok(!/<details[^>]*open/.test(html));
+});
+
+test("одиночная находка сервиса не сворачивается", async () => {
+  const {els, submit} = setup(ok(SAMPLE));
+  await submit();
+  assert.ok(!els.groups.innerHTML.includes("<details"));
 });

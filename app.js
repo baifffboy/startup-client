@@ -2,6 +2,7 @@ const RISK = {low: "Низкий", medium: "Средний", high: "Высоки
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : "#");
+const list = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 5);
 
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -9,9 +10,9 @@ $("form").addEventListener("submit", async (e) => {
   const body = {
     full_name: f.get("full_name").trim() || null,
     city: f.get("city").trim() || null,
-    email: f.get("email").trim() || null,
-    phone: f.get("phone").trim() || null,
-    nicknames: f.get("nicknames").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5),
+    emails: list(f.get("emails")),
+    phones: list(f.get("phones")),
+    nicknames: list(f.get("nicknames")),
     consent: f.get("consent") === "on",
   };
   const err = $("error"), btn = $("submit");
@@ -41,7 +42,14 @@ function render(d) {
     `<span class="pill">Всего: <b>${s.total}</b></span>` +
     ["high", "medium", "low"].map((k) => `<span class="pill"><span class="badge ${k}">${RISK[k]}</span>${s[k]}</span>`).join("");
   $("groups").innerHTML = Object.entries(d.groups).map(([name, items]) =>
-    `<div class="group"><h2>${esc(name)} (${items.length})</h2>` + items.map((i) => `
+    `<div class="group"><h2>${esc(name)} (${items.length})</h2>${renderItems(items)}</div>`).join("");
+  $("disclaimer").textContent = d.disclaimer;
+  $("report").hidden = false;
+  $("report").scrollIntoView({behavior: "smooth"});
+}
+
+function itemHtml(i) {
+  return `
       <div class="item">
         <span class="badge ${esc(i.risk)}">${RISK[i.risk] || ""}</span>
         <a href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>
@@ -49,8 +57,17 @@ function render(d) {
         <p class="meta">Источник: ${esc(i.source)} · уверенность сопоставления: ${Math.round(i.confidence * 100)}%</p>
         <p class="rec">Что делать: ${esc(i.recommendation.text)}
           ${i.recommendation.url ? `<a href="${esc(safeUrl(i.recommendation.url))}" target="_blank" rel="noopener noreferrer">Подробнее</a>` : ""}</p>
-      </div>`).join("") + `</div>`).join("");
-  $("disclaimer").textContent = d.disclaimer;
-  $("report").hidden = false;
-  $("report").scrollIntoView({behavior: "smooth"});
+      </div>`;
+}
+
+// Если у одного сервиса несколько находок, показываем «Сервис: список» со сворачиванием.
+function renderItems(items) {
+  const bySource = new Map();
+  items.forEach((i) => bySource.set(i.source, [...(bySource.get(i.source) || []), i]));
+  const rank = {high: 0, medium: 1, low: 2};
+  return [...bySource.entries()].map(([source, list]) => {
+    if (list.length === 1) return itemHtml(list[0]);
+    const top = list.reduce((a, b) => (rank[b.risk] < rank[a.risk] ? b : a)).risk;
+    return `<details class="multi"><summary><span class="badge ${esc(top)}">${RISK[top] || ""}</span>${esc(source)}: найдено ${list.length}</summary>${list.map(itemHtml).join("")}</details>`;
+  }).join("");
 }
